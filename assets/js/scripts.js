@@ -1,9 +1,10 @@
 (function () {
   "use strict";
 
-  const BACKEND_URL = "https://tamalhossain-backend.vercel.app"; // শেষে কোনো স্লাশ (/) বা admin দেওয়া যাবে না
+  const BACKEND_URL = "https://tamalhossain-backend.vercel.app";
   const API_BASE = `${BACKEND_URL}/api`;
 
+  // Section: profile data
   const DEFAULT_PROFILE = {
     name: "Md. Tamal Hossain",
     badgeText: "- I AM MD. TAMAL HOSSAIN",
@@ -67,7 +68,9 @@
     ],
     projectCategories: ["Website", "WordPress", "Graphic", "UI/UX"],
   };
+  // End: profile data
 
+  // Section: utilities
   function resolveImageUrl(imgUrl) {
     if (!imgUrl) return "assets/img/profile-pic.png";
     if (
@@ -81,8 +84,9 @@
     }
     return `${BACKEND_URL}${imgUrl.startsWith("/") ? "" : "/"}${imgUrl}`;
   }
+  // End: utilities
 
-  /* START: Preloader */
+  // Section: preloader
   let preloaderDismissed = false;
   function dismissPreloader() {
     if (preloaderDismissed) return;
@@ -97,16 +101,16 @@
     }
   }
   const fallbackTimer = setTimeout(dismissPreloader, 1500);
-  /* END: Preloader */
+  // End: preloader
 
-  /* START: Sticky navbar */
+  // Section: navbar
   window.addEventListener("scroll", function () {
     const navbar = document.getElementById("navbar");
     if (navbar) navbar.classList.toggle("nav-sticky", window.scrollY >= 50);
   });
-  /* END: Sticky navbar */
+  // End: navbar
 
-  /* START: Typewriter */
+  // Section: typewriter
   let typewriterTimeout = null;
   function runTypewriter(titles) {
     let wrap = document.querySelector("#typewriteHeading .wrap");
@@ -152,9 +156,9 @@
     }
     tick();
   }
-  /* END: Typewriter */
+  // End: typewriter
 
-  /* START: Skills animation */
+  // Section: skills animation
   window.triggerSkillsAnimation = function () {
     const skillsSection = document.getElementById("skills");
     if (!skillsSection) return;
@@ -178,9 +182,9 @@
 
     observer.observe(skillsSection);
   };
-  /* END: Skills animation */
+  // End: skills animation
 
-  /* START: Profile renderer */
+  // Section: profile renderer
   function applyProfileToDOM(prof) {
     if (!prof) return;
 
@@ -339,7 +343,7 @@
       servContainer.innerHTML = servicesData
         .map(
           (s, idx) => `
-                <div class="col-lg-4 col-md-6 col-sm-12 mb-4" data-aos="fade-up" data-aos-delay="${(idx + 1) * 100}">
+                <div class="col-lg-4 col-md-6 col-sm-12 mb-4" data-aos="zoom-in" data-aos-delay="${(idx + 1) * 100}">
                     <div class="serviceBox">
                         <div class="service-icon"><span class="${s.icon}"></span></div>
                         <h3 class="title">${s.title}</h3>
@@ -360,7 +364,7 @@
       funContainer.innerHTML = funData
         .map(
           (f, idx) => `
-                <div class="col-lg-3 col-sm-6 col-12 mb-4" data-aos="fade-up" data-aos-delay="${(idx + 1) * 100}">
+                <div class="col-lg-3 col-sm-6 col-12 mb-4" data-aos="zoom-in" data-aos-delay="${(idx + 1) * 100}">
                     <div class="sp">
                         <h2 class="counter-num">${f.number}</h2>
                         <h3>${f.label}</h3>
@@ -440,162 +444,231 @@
     const ad = document.getElementById("dynContactAddress");
     if (ad) ad.innerText = prof.address || DEFAULT_PROFILE.address;
   }
+  // End: profile renderer
 
-  /* END: Profile renderer */
+  // Section: portfolio
+  let portfolioExpanded = false;
+  let portfolioCurrentFilter = "all";
 
-  /* ==========================================
-   START: Portfolio & Filter Dynamic Renderer
-   ========================================== */
-
-// ১. ফিল্টার বাটনগুলো ডাইনামিক রেন্ডার ও ক্লিক ইভেন্ট হ্যান্ডলার
-function applyFiltersToDOM(projects, categories = []) {
-  const filterList = document.getElementById("dynFilterList");
-  if (!filterList) return;
-
-  // ক্যাটাগরি লিস্ট নির্ধারণ: ব্যাকএন্ডের ক্যাটাগরি অথবা প্রজেক্ট থেকে ইউনিক ক্যাটাগরি নিবে
-  let finalCategories = [];
-  if (categories && categories.length > 0) {
-    finalCategories = categories;
-  } else if (projects && projects.length > 0) {
-    // প্রজেক্ট থেকে ক্যাটাগরিগুলো ফিল্টার করে ইউনিক সেট তৈরি
-    finalCategories = [...new Set(projects.map((p) => p.category).filter(Boolean))];
+  function createCategorySlug(text) {
+    return (text || "website")
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]/g, "-")
+      .replace(/-+/g, "-");
   }
 
-  // ডিফল্ট All Projects বাটন
-  let filterHTML = `<li class="filter active" data-filter="all">All Projects</li>`;
+  function matchesPortfolioFilter(card, filterValue) {
+    if (!filterValue || filterValue === "all" || filterValue === "*") {
+      return true;
+    }
+    const cleanFilter = filterValue.replace(/^\./, "").toLowerCase().trim();
+    const cardCat = (card.getAttribute("data-category") || "").toLowerCase().trim();
+    return cardCat === cleanFilter || card.classList.contains(cleanFilter);
+  }
 
-  // ক্যাটাগরি বাটনগুলো যুক্ত করা
-  finalCategories.forEach((cat) => {
-    const catSlug = cat.toLowerCase().trim().replace(/\s+/g, "-");
-    // MixItUp ও Isotope-এর জন্য সিলেক্টরে ডট (.) ব্যবহার করা হয়েছে
-    filterHTML += `<li class="filter" data-filter=".${catSlug}">${cat}</li>`;
-  });
+  function syncPortfolioGridVisibility() {
+    const grid = document.getElementById("dynPortfolioGrid");
+    if (!grid) return;
 
-  filterList.innerHTML = filterHTML;
+    const cards = Array.from(grid.children);
+    const matchingCards = [];
+    const nonMatchingCards = [];
 
-  // বাটনে ক্লিক করলে ফিল্টার হওয়ার লজিক সেটআপ
-  setupPortfolioFilterActions();
-}
-
-// ২. ফিল্টার বাটনে ক্লিক হ্যান্ডলার (Vanilla JS + MixItUp Fallback)
-function setupPortfolioFilterActions() {
-  const filterItems = document.querySelectorAll("#dynFilterList .filter");
-  const gridCards = document.querySelectorAll("#dynPortfolioGrid > div");
-
-  filterItems.forEach((btn) => {
-    btn.addEventListener("click", function () {
-      // একটিভ ক্লাস সুইচ করা
-      filterItems.forEach((item) => item.classList.remove("active"));
-      this.classList.add("active");
-
-      const filterValue = this.getAttribute("data-filter");
-
-      // কার্ড ফিল্টার করা
-      gridCards.forEach((card) => {
-        if (filterValue === "all" || filterValue === "*") {
-          card.style.display = ""; // শো করবে
-        } else {
-          const targetClass = filterValue.replace(/^\./, "");
-          if (card.classList.contains(targetClass)) {
-            card.style.display = "";
-          } else {
-            card.style.display = "none";
-          }
-        }
-      });
-
-      // যদি আপনার সাইটে MixItUp প্লাগইন ইনস্টল থাকে
-      if (window.mixer && typeof window.mixer.filter === "function") {
-        window.mixer.filter(filterValue);
+    cards.forEach((card) => {
+      if (matchesPortfolioFilter(card, portfolioCurrentFilter)) {
+        matchingCards.push(card);
+      } else {
+        nonMatchingCards.push(card);
       }
     });
-  });
-}
 
-// ৩. প্রজেক্ট কার্ড রেন্ডারার
-function applyProjectsToDOM(projects, categories = []) {
-  const grid = document.getElementById("dynPortfolioGrid");
-  if (!grid || !projects || projects.length === 0) return;
+    nonMatchingCards.forEach((card) => {
+      card.style.display = "none";
+    });
 
-  // প্রথমে প্রজেক্ট কার্ডগুলো রেন্ডার করা
-  grid.innerHTML = projects
-    .map((p) => {
-      const isScroll = p.scrollMode === "scroll";
-      const isLightbox = p.actionType === "lightbox";
-      const catClass = (p.category || "website")
-        .toLowerCase()
-        .trim()
-        .replace(/\s+/g, "-");
-      const safeTitle = (p.title || "").replace(/'/g, "\\'");
-      const projectImg = typeof resolveImageUrl === "function" 
-        ? resolveImageUrl(p.image) 
-        : p.image;
+    const totalMatching = matchingCards.length;
 
-      return `
-        <div class="col-lg-4 col-md-6 col-12 mix ${catClass} mb-4">
-            <div class="portfolio-card">
-                <div class="browser-bar">
-                    <span class="dot dot-red"></span>
-                    <span class="dot dot-yellow"></span>
-                    <span class="dot dot-green"></span>
-                    <span class="browser-title">${p.title}</span>
-                </div>
-                <div class="${isScroll ? "card-screen-scroll" : "card-screen-graphic"}">
-                    <img src="${projectImg}" alt="${p.title}" loading="lazy" />
-                    ${
-                      isLightbox
-                        ? `
-                        <button type="button" class="graphic-zoom-overlay" onclick="openLightbox('${projectImg}', '${safeTitle}')" title="Zoom Preview">
-                            <i class="fa-solid fa-magnifying-glass-plus"></i>
-                        </button>
-                    `
-                        : ""
-                    }
-                </div>
-                <div class="card-meta">
-                    <div class="meta-text">
-                        <span class="meta-cat">${p.category}</span>
-                        <h3 class="title">${p.title}</h3>
-                        <p class="desc">${p.description || ""}</p>
-                    </div>
-                    <div class="meta-action">
-                        ${
-                          p.liveUrl && !isLightbox
-                            ? `
-                            <a href="${p.liveUrl}" target="_blank" class="port-btn" title="Live Preview">
-                                <i class="fa fa-link"></i>
-                            </a>
-                        `
-                            : `
-                            <button type="button" onclick="openLightbox('${projectImg}', '${safeTitle}')" class="port-btn" title="Zoom Preview">
-                                <i class="fa-solid fa-eye"></i>
-                            </button>
-                        `
-                        }
-                    </div>
-                </div>
-            </div>
+    matchingCards.forEach((card, index) => {
+      if (portfolioExpanded || index < 6) {
+        card.style.display = "";
+      } else {
+        card.style.display = "none";
+      }
+    });
+
+    let toggleWrap = document.getElementById("portfolioViewMoreWrap");
+    let toggleBtn = document.getElementById("portfolioViewMoreBtn");
+
+    if (!toggleWrap && grid.parentElement) {
+      toggleWrap = document.createElement("div");
+      toggleWrap.id = "portfolioViewMoreWrap";
+      toggleWrap.className = "row mt-4 justify-content-center text-center";
+      toggleWrap.innerHTML = `
+        <div class="col-12 text-center">
+          <button type="button" id="portfolioViewMoreBtn" class="btn-sub portfolio-view-more-btn">
+            <span>View More</span> <i class="fa-solid fa-chevron-down ms-2"></i>
+          </button>
         </div>
       `;
-    })
-    .join("");
+      grid.parentElement.appendChild(toggleWrap);
+      toggleBtn = document.getElementById("portfolioViewMoreBtn");
+      if (toggleBtn) {
+        toggleBtn.onclick = function () {
+          portfolioExpanded = !portfolioExpanded;
+          syncPortfolioGridVisibility();
+        };
+      }
+    }
 
-  // 🔥 প্রজেক্ট কার্ড তৈরির পর ফিল্টার বাটনগুলো তৈরি করবে:
-  applyFiltersToDOM(projects, categories);
-}
+    if (toggleWrap && toggleBtn) {
+      if (totalMatching > 6) {
+        toggleWrap.style.display = "flex";
+        toggleWrap.style.justifyContent = "center";
+        toggleBtn.innerHTML = portfolioExpanded
+          ? '<span>Hide Projects</span> <i class="fa-solid fa-chevron-up ms-2"></i>'
+          : '<span>View More</span> <i class="fa-solid fa-chevron-down ms-2"></i>';
+      } else {
+        toggleWrap.style.display = "none";
+      }
+    }
+  }
+  // End: portfolio
 
-/* ==========================================
-   END: Portfolio & Filter Dynamic Renderer
-   ========================================== */
+  // Section: filters
+  function applyFiltersToDOM(projects, categories = []) {
+    const filterList = document.getElementById("dynFilterList");
+    if (!filterList) return;
 
-  /* START: Backend sync */
+    let finalCategories = [];
+    if (categories && categories.length > 0) {
+      finalCategories = categories;
+    } else if (projects && projects.length > 0) {
+      finalCategories = [...new Set(projects.map((p) => p.category).filter(Boolean))];
+    }
+
+    let filterHTML = `<li class="filter active" data-filter="all">All Projects</li>`;
+
+    finalCategories.forEach((cat) => {
+      const slug = createCategorySlug(cat);
+      filterHTML += `<li class="filter" data-filter=".${slug}">${cat}</li>`;
+    });
+
+    filterList.innerHTML = filterHTML;
+    setupPortfolioFilterActions();
+  }
+
+  function setupPortfolioFilterActions() {
+    const filterItems = document.querySelectorAll("#dynFilterList .filter");
+
+    filterItems.forEach((btn) => {
+      btn.onclick = function () {
+        filterItems.forEach((item) => item.classList.remove("active"));
+        this.classList.add("active");
+
+        portfolioCurrentFilter = this.getAttribute("data-filter") || "all";
+        portfolioExpanded = false;
+        syncPortfolioGridVisibility();
+      };
+    });
+  }
+
+  function setupPortfolioViewMoreButton() {
+    const toggleBtn = document.getElementById("portfolioViewMoreBtn");
+    if (toggleBtn) {
+      toggleBtn.onclick = function () {
+        portfolioExpanded = !portfolioExpanded;
+        syncPortfolioGridVisibility();
+      };
+    }
+  }
+
+  function applyProjectsToDOM(projects, categories = []) {
+    const grid = document.getElementById("dynPortfolioGrid");
+    if (!grid || !projects || projects.length === 0) return;
+
+    portfolioExpanded = false;
+    portfolioCurrentFilter = "all";
+
+    grid.innerHTML = projects
+      .map((p, index) => {
+        const isScroll = p.scrollMode === "scroll";
+        const isLightbox = p.actionType === "lightbox";
+        const catSlug = createCategorySlug(p.category);
+        const safeTitle = (p.title || "").replace(/'/g, "\\'");
+        const projectImg = resolveImageUrl(p.image);
+
+        return `
+          <div class="col-lg-4 col-md-6 col-12 mix ${catSlug} mb-4" data-category="${catSlug}">
+              <div class="portfolio-card">
+                  <div class="browser-bar">
+                      <span class="dot dot-red"></span>
+                      <span class="dot dot-yellow"></span>
+                      <span class="dot dot-green"></span>
+                      <span class="browser-title">${p.title}</span>
+                  </div>
+                  <div class="${isScroll ? "card-screen-scroll" : "card-screen-graphic"}">
+                      <img src="${projectImg}" alt="${p.title}" loading="lazy" />
+                      ${
+                        isLightbox
+                          ? `
+                          <button type="button" class="graphic-zoom-overlay" onclick="openLightbox('${projectImg}', '${safeTitle}')" title="Zoom Preview">
+                              <i class="fa-solid fa-magnifying-glass-plus"></i>
+                          </button>
+                      `
+                          : ""
+                      }
+                  </div>
+                  <div class="card-meta">
+                      <div class="meta-text">
+                          <span class="meta-cat">${p.category}</span>
+                          <h3 class="title">${p.title}</h3>
+                          <p class="desc">${p.description || ""}</p>
+                      </div>
+                      <div class="meta-action">
+                          ${
+                            p.liveUrl && !isLightbox
+                              ? `
+                              <a href="${p.liveUrl}" target="_blank" class="port-btn" title="Live Preview">
+                                  <i class="fa fa-link"></i>
+                              </a>
+                          `
+                              : `
+                              <button type="button" onclick="openLightbox('${projectImg}', '${safeTitle}')" class="port-btn" title="Zoom Preview">
+                                  <i class="fa-solid fa-eye"></i>
+                              </button>
+                          `
+                          }
+                      </div>
+                  </div>
+              </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    applyFiltersToDOM(projects, categories);
+    setupPortfolioViewMoreButton();
+    syncPortfolioGridVisibility();
+  }
+  // End: filters
+
+  // Section: backend sync
   async function syncPortfolioWithBackend() {
+    let currentCategories = DEFAULT_PROFILE.projectCategories;
+
     try {
       const cachedProf = localStorage.getItem("portfolio_cached_profile");
-      applyProfileToDOM(cachedProf ? JSON.parse(cachedProf) : DEFAULT_PROFILE);
+      const parsedProf = cachedProf ? JSON.parse(cachedProf) : DEFAULT_PROFILE;
+      if (parsedProf.projectCategories && parsedProf.projectCategories.length > 0) {
+        currentCategories = parsedProf.projectCategories;
+      }
+      applyProfileToDOM(parsedProf);
 
       const cachedProj = localStorage.getItem("portfolio_cached_projects");
-      if (cachedProj) applyProjectsToDOM(JSON.parse(cachedProj));
+      if (cachedProj) {
+        applyProjectsToDOM(JSON.parse(cachedProj), currentCategories);
+      }
     } catch (e) {
       applyProfileToDOM(DEFAULT_PROFILE);
     }
@@ -606,9 +679,13 @@ function applyProjectsToDOM(projects, categories = []) {
         fetch(`${API_BASE}/projects`).catch(() => null),
       ]);
 
+      let freshProfile = null;
       if (profRes && profRes.ok) {
-        const freshProfile = await profRes.json();
+        freshProfile = await profRes.json();
         if (freshProfile && Object.keys(freshProfile).length > 0) {
+          if (freshProfile.projectCategories && freshProfile.projectCategories.length > 0) {
+            currentCategories = freshProfile.projectCategories;
+          }
           applyProfileToDOM(freshProfile);
           localStorage.setItem(
             "portfolio_cached_profile",
@@ -620,7 +697,7 @@ function applyProjectsToDOM(projects, categories = []) {
       if (projRes && projRes.ok) {
         const freshProjects = await projRes.json();
         if (freshProjects && freshProjects.length > 0) {
-          applyProjectsToDOM(freshProjects);
+          applyProjectsToDOM(freshProjects, currentCategories);
           localStorage.setItem(
             "portfolio_cached_projects",
             JSON.stringify(freshProjects),
@@ -640,9 +717,9 @@ function applyProjectsToDOM(projects, categories = []) {
   } else {
     syncPortfolioWithBackend();
   }
-  /* END: Backend sync */
+  // End: backend sync
 
-  /* START: Lightbox, contact form, and live chat */
+  // Section: interactions
   window.openLightbox = function (imageSrc, title) {
     const modal = document.getElementById("imageLightbox");
     const img = document.getElementById("lightboxImg");
@@ -734,10 +811,10 @@ function applyProjectsToDOM(projects, categories = []) {
     }
     if (input) input.value = "";
   };
-  /* END: Lightbox, contact form, and live chat */
+  // End: interactions
 })();
 
-/* START: Background sparkles */
+// Section: background sparkles
 const canvas = document.getElementById("bgCanvas");
 if (canvas) {
   const ctx = canvas.getContext("2d");
@@ -811,19 +888,23 @@ if (canvas) {
   }
   animateSparkles();
 }
-/* END: Background sparkles */
+// End: background sparkles
 
-/* START: AOS initialization */
+// Section: AOS init
 document.addEventListener("DOMContentLoaded", function () {
-  setTimeout(() => {
-    if (typeof AOS !== "undefined") {
-      AOS.init({
-        duration: 1000,
-        once: true,
-        offset: 50,
-      });
-      AOS.refresh();
-    }
-  }, 500);
+  if (typeof AOS !== "undefined") {
+    AOS.init({
+      duration: 1000,
+      once: false,
+      mirror: true,
+      offset: 40,
+      easing: "ease-out-cubic",
+    });
+
+    setTimeout(function () {
+      AOS.refreshHard();
+      window.dispatchEvent(new Event("resize"));
+    }, 300);
+  }
 });
-/* END: AOS initialization */
+// End: AOS init
