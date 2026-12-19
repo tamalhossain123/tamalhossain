@@ -104,10 +104,20 @@
   // End: preloader
 
   // Section: navbar
-  window.addEventListener("scroll", function () {
-    const navbar = document.getElementById("navbar");
-    if (navbar) navbar.classList.toggle("nav-sticky", window.scrollY >= 50);
-  });
+  let navTicking = false;
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (navTicking) return;
+      navTicking = true;
+      requestAnimationFrame(function () {
+        const navbar = document.getElementById("navbar");
+        if (navbar) navbar.classList.toggle("nav-sticky", window.scrollY >= 50);
+        navTicking = false;
+      });
+    },
+    { passive: true },
+  );
   // End: navbar
 
   // Section: typewriter
@@ -447,7 +457,9 @@
   // End: profile renderer
 
   // Section: portfolio
-  let portfolioExpanded = false;
+  const PORTFOLIO_FIRST_BATCH = 6;
+  const PORTFOLIO_BATCH_STEP = 12;
+  let portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
   let portfolioCurrentFilter = "all";
 
   function createCategorySlug(text) {
@@ -490,8 +502,20 @@
     const totalMatching = matchingCards.length;
 
     matchingCards.forEach((card, index) => {
-      if (portfolioExpanded || index < 6) {
+      if (index < portfolioVisibleCount) {
+        const wasHidden = card.style.display === "none";
         card.style.display = "";
+        const img = card.querySelector("img[data-src]");
+        if (img) {
+          img.src = img.getAttribute("data-src");
+          img.removeAttribute("data-src");
+        }
+        if (wasHidden) {
+          card.classList.remove("card-in");
+          void card.offsetWidth;
+          card.style.animationDelay = `${Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 45}ms`;
+          card.classList.add("card-in");
+        }
       } else {
         card.style.display = "none";
       }
@@ -515,19 +539,35 @@
       toggleBtn = document.getElementById("portfolioViewMoreBtn");
       if (toggleBtn) {
         toggleBtn.onclick = function () {
-          portfolioExpanded = !portfolioExpanded;
+          if (portfolioVisibleCount >= totalMatching) {
+            portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
+          } else {
+            portfolioVisibleCount += PORTFOLIO_BATCH_STEP;
+          }
           syncPortfolioGridVisibility();
         };
       }
     }
 
+    if (toggleBtn) {
+      toggleBtn.onclick = function () {
+        if (portfolioVisibleCount >= totalMatching) {
+          portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
+        } else {
+          portfolioVisibleCount += PORTFOLIO_BATCH_STEP;
+        }
+        syncPortfolioGridVisibility();
+      };
+    }
+
     if (toggleWrap && toggleBtn) {
-      if (totalMatching > 6) {
+      if (totalMatching > PORTFOLIO_FIRST_BATCH) {
         toggleWrap.style.display = "flex";
         toggleWrap.style.justifyContent = "center";
-        toggleBtn.innerHTML = portfolioExpanded
-          ? '<span>Hide Projects</span> <i class="fa-solid fa-chevron-up ms-2"></i>'
-          : '<span>View More</span> <i class="fa-solid fa-chevron-down ms-2"></i>';
+        toggleBtn.innerHTML =
+          portfolioVisibleCount >= totalMatching
+            ? '<span>Hide Projects</span> <i class="fa-solid fa-chevron-up ms-2"></i>'
+            : '<span>View More</span> <i class="fa-solid fa-chevron-down ms-2"></i>';
       } else {
         toggleWrap.style.display = "none";
       }
@@ -567,7 +607,7 @@
         this.classList.add("active");
 
         portfolioCurrentFilter = this.getAttribute("data-filter") || "all";
-        portfolioExpanded = false;
+        portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
         syncPortfolioGridVisibility();
       };
     });
@@ -577,7 +617,17 @@
     const toggleBtn = document.getElementById("portfolioViewMoreBtn");
     if (toggleBtn) {
       toggleBtn.onclick = function () {
-        portfolioExpanded = !portfolioExpanded;
+        const grid = document.getElementById("dynPortfolioGrid");
+        const total = grid
+          ? Array.from(grid.children).filter((card) =>
+              matchesPortfolioFilter(card, portfolioCurrentFilter),
+            ).length
+          : 0;
+        if (portfolioVisibleCount >= total) {
+          portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
+        } else {
+          portfolioVisibleCount += PORTFOLIO_BATCH_STEP;
+        }
         syncPortfolioGridVisibility();
       };
     }
@@ -587,7 +637,7 @@
     const grid = document.getElementById("dynPortfolioGrid");
     if (!grid || !projects || projects.length === 0) return;
 
-    portfolioExpanded = false;
+    portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
     portfolioCurrentFilter = "all";
 
     grid.innerHTML = projects
@@ -608,7 +658,7 @@
                       <span class="browser-title">${p.title}</span>
                   </div>
                   <div class="${isScroll ? "card-screen-scroll" : "card-screen-graphic"}">
-                      <img src="${projectImg}" alt="${p.title}" loading="lazy" />
+                      <img data-src="${projectImg}" alt="${p.title}" loading="lazy" decoding="async" />
                       ${
                         isLightbox
                           ? `
@@ -687,10 +737,12 @@
             currentCategories = freshProfile.projectCategories;
           }
           applyProfileToDOM(freshProfile);
-          localStorage.setItem(
-            "portfolio_cached_profile",
-            JSON.stringify(freshProfile),
-          );
+          try {
+            localStorage.setItem(
+              "portfolio_cached_profile",
+              JSON.stringify(freshProfile),
+            );
+          } catch (e) {}
         }
       }
 
@@ -698,10 +750,12 @@
         const freshProjects = await projRes.json();
         if (freshProjects && freshProjects.length > 0) {
           applyProjectsToDOM(freshProjects, currentCategories);
-          localStorage.setItem(
-            "portfolio_cached_projects",
-            JSON.stringify(freshProjects),
-          );
+          try {
+            localStorage.setItem(
+              "portfolio_cached_projects",
+              JSON.stringify(freshProjects),
+            );
+          } catch (e) {}
         }
       }
     } catch (err) {
@@ -826,7 +880,15 @@ if (canvas) {
     canvas.height = window.innerHeight;
   }
   resizeCanvas();
-  window.addEventListener("resize", resizeCanvas);
+  let sparkleResizeTimer = null;
+  window.addEventListener(
+    "resize",
+    function () {
+      clearTimeout(sparkleResizeTimer);
+      sparkleResizeTimer = setTimeout(resizeCanvas, 200);
+    },
+    { passive: true },
+  );
 
   class SparklingStar {
     constructor() {
@@ -881,12 +943,25 @@ if (canvas) {
 
   for (let i = 0; i < starCount; i++) stars.push(new SparklingStar());
 
+  let sparklesRunning = false;
   function animateSparkles() {
+    if (document.hidden) {
+      sparklesRunning = false;
+      return;
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     stars.forEach((star) => star.update());
     requestAnimationFrame(animateSparkles);
   }
-  animateSparkles();
+  function startSparkles() {
+    if (sparklesRunning) return;
+    sparklesRunning = true;
+    requestAnimationFrame(animateSparkles);
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) startSparkles();
+  });
+  startSparkles();
 }
 // End: background sparkles
 
@@ -894,9 +969,9 @@ if (canvas) {
 document.addEventListener("DOMContentLoaded", function () {
   if (typeof AOS !== "undefined") {
     AOS.init({
-      duration: 1000,
-      once: false,
-      mirror: true,
+      duration: 700,
+      once: true,
+      mirror: false,
       offset: 40,
       easing: "ease-out-cubic",
     });
@@ -907,4 +982,40 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 300);
   }
 });
+
+// Section: smooth scroll (Lenis)
+document.addEventListener("DOMContentLoaded", function () {
+  const reduceMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+  if (reduceMotion || typeof Lenis === "undefined") return;
+
+  const lenis = new Lenis({
+    duration: 1.15,
+    easing: function (t) {
+      return Math.min(1, 1.001 - Math.pow(2, -10 * t));
+    },
+    smoothWheel: true,
+  });
+
+  function raf(time) {
+    lenis.raf(time);
+    requestAnimationFrame(raf);
+  }
+  requestAnimationFrame(raf);
+
+  document.querySelectorAll('a[href^="#"]').forEach(function (link) {
+    link.addEventListener("click", function (e) {
+      const hash = link.getAttribute("href");
+      if (!hash || hash === "#") return;
+      const target = document.querySelector(hash);
+      if (!target) return;
+      e.preventDefault();
+      lenis.scrollTo(target, { offset: -70, duration: 1.2 });
+    });
+  });
+
+  window.__lenis = lenis;
+});
+// End: smooth scroll
 // End: AOS init

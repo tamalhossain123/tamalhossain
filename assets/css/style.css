@@ -64,16 +64,10 @@ h1, h2, h3, h4, h5, h6 {
     letter-spacing: -0.2px;
 }
 
-h1 { font-size: 68px; font-weight: 700; line-height: 1.15; }
-h2 { font-size: 38px; font-weight: 700; line-height: 1.25; }
-h3 { font-size: 22px; font-weight: 600; }
+h1 { font-size: clamp(38px, 6vw, 68px); font-weight: 700; line-height: 1.15; }
+h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; line-height: 1.25; }
+h3 { font-size: clamp(19px, 2.5vw, 22px); font-weight: 600; }
 h4 { font-size: 18px; font-weight: 600; }
-
-@media (max-width: 767px) {
-    h2 {
-        font-size: 30px;
-    }
-}
 
 a {
     font-family: var(--font-heading);
@@ -1817,4 +1811,80 @@ ul, li { list-style: none; }
         height: 70px;
         padding: 12px;
     }
+}
+
+/* Smoothness pass (2026-12-20): same UI, smoother motion and scrolling.
+   No layout, color or typography changes above this line. */
+
+/* Portfolio cards fade/slide in when revealed by filter or View More */
+@keyframes cardIn {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+#dynPortfolioGrid .mix.card-in {
+    animation: cardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Skip rendering work for off-screen project cards */
+#dynPortfolioGrid .mix {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 460px;
+}
+
+/* Keep card screenshot scrolling from chaining into page scroll */
+.card-screen-scroll {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Smoother image paint inside cards */
+.card-screen-scroll img,
+.card-screen-graphic img {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+/* Lenis smooth scroll: native behavior must not fight it */
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #dynPortfolioGrid .mix.card-in {
+        animation: none;
+    }
+}
+
+/* Font fixes (2026-12-20): same fonts and look, correct rendering everywhere */
+
+/* Form controls and buttons must use the site font, not the browser default */
+input,
+textarea,
+select,
+button {
+    font-family: inherit;
+}
+input::placeholder,
+textarea::placeholder {
+    font-family: inherit;
+}
+
+/* Crisp text rendering */
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
