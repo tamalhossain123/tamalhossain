@@ -2018,3 +2018,93 @@ body::before {
         letter-spacing: 1.1px;
     }
 }
+
+/* Tech stack marquee (video reference): full-width band, logo + name + dot */
+#dynTechGrid {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    overflow: hidden;
+    padding: 30px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(0, 0, 0, 0.22);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.tech-marquee-track {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    will-change: transform;
+}
+.tech-marquee-track.tech-marquee-css {
+    animation: techMarqueeScroll 32s linear infinite;
+}
+#dynTechGrid:hover .tech-marquee-track.tech-marquee-css {
+    animation-play-state: paused;
+}
+@keyframes techMarqueeScroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+.tech-marquee-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 34px;
+    flex-shrink: 0;
+    cursor: default;
+}
+.tech-marquee-item img {
+    height: 28px;
+    width: auto;
+    max-width: 44px;
+    object-fit: contain;
+    filter: grayscale(1);
+    opacity: 0.55;
+    transition: filter 0.45s ease, opacity 0.45s ease, transform 0.45s ease;
+}
+.tech-marquee-item span {
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.55);
+    white-space: nowrap;
+    transition: color 0.45s ease;
+}
+.tech-marquee-item:hover img {
+    filter: grayscale(0);
+    opacity: 1;
+    transform: scale(1.08);
+}
+.tech-marquee-item:hover span {
+    color: #fff;
+}
+.tech-marquee-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--primary);
+    opacity: 0.75;
+    margin-left: 34px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+    .tech-marquee-item {
+        padding: 0 22px;
+        gap: 12px;
+    }
+    .tech-marquee-item img {
+        height: 23px;
+    }
+    .tech-marquee-item span {
+        font-size: 13px;
+        letter-spacing: 1.6px;
+    }
+    .tech-marquee-dot {
+        margin-left: 22px;
+    }
+}

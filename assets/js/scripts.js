@@ -201,6 +201,36 @@
   };
   // End: skills animation
 
+  let techMarqueeTween = null;
+  function initTechMarquee(container) {
+    const track = container.querySelector(".tech-marquee-track");
+    if (!track) return;
+    if (techMarqueeTween) {
+      techMarqueeTween.kill();
+      techMarqueeTween = null;
+    }
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduceMotion) return;
+    if (typeof gsap !== "undefined") {
+      techMarqueeTween = gsap.to(track, {
+        xPercent: -50,
+        duration: 32,
+        ease: "none",
+        repeat: -1,
+      });
+      container.onmouseenter = function () {
+        gsap.to(techMarqueeTween, { timeScale: 0.15, duration: 0.6, ease: "power2.out" });
+      };
+      container.onmouseleave = function () {
+        gsap.to(techMarqueeTween, { timeScale: 1, duration: 0.8, ease: "power2.out" });
+      };
+    } else {
+      track.classList.add("tech-marquee-css");
+    }
+  }
+
   // Section: profile renderer
   function applyProfileToDOM(prof) {
     if (!prof) return;
@@ -395,15 +425,16 @@
     if (prof.technologies && prof.technologies.length > 0) {
       const techContainer = document.getElementById("dynTechGrid");
       if (techContainer) {
-        techContainer.innerHTML = prof.technologies
-          .map(
-            (t) => `
-                    <div class="tec-item">
-                        <img src="${resolveImageUrl(t.logo)}" alt="${t.name}" class="img-fluid" loading="lazy" title="${t.name}" />
+        const itemHTML = (t) => `
+                    <div class="tech-marquee-item">
+                        <img src="${resolveImageUrl(t.logo)}" alt="${t.name}" loading="lazy" decoding="async" />
+                        <span>${t.name}</span>
+                        <i class="tech-marquee-dot"></i>
                     </div>
-                `,
-          )
-          .join("");
+                `;
+        const oneSet = prof.technologies.map(itemHTML).join("");
+        techContainer.innerHTML = `<div class="tech-marquee-track">${oneSet}${oneSet}</div>`;
+        initTechMarquee(techContainer);
       }
     }
 
