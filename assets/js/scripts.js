@@ -174,6 +174,9 @@
 
   // Section: skills animation
   window.triggerSkillsAnimation = function () {
+    if (typeof gsap !== "undefined" && typeof ScrollTrigger !== "undefined") {
+      return;
+    }
     const skillsSection = document.getElementById("skills");
     if (!skillsSection) return;
 
@@ -339,7 +342,7 @@
                         <span class="skill-percent">${s.percentage}%</span>
                     </div>
                     <div class="skill-progress-track">
-                        <div class="skill-progress-fill" data-percent="${s.percentage}" style="width: ${s.percentage}%;"></div>
+                        <div class="skill-progress-fill" data-percent="${s.percentage}" style="width: 0%;"></div>
                     </div>
                 </div>
             `,
@@ -515,10 +518,26 @@
           img.removeAttribute("data-src");
         }
         if (wasHidden) {
-          card.classList.remove("card-in");
-          void card.offsetWidth;
-          card.style.animationDelay = `${Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 70}ms`;
-          card.classList.add("card-in");
+          if (typeof gsap !== "undefined") {
+            gsap.fromTo(
+              card,
+              { y: 26, opacity: 0, scale: 0.985 },
+              {
+                y: 0,
+                opacity: 1,
+                scale: 1,
+                duration: 0.85,
+                ease: "power3.out",
+                delay: Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 0.07,
+                clearProps: "transform,opacity",
+              },
+            );
+          } else {
+            card.classList.remove("card-in");
+            void card.offsetWidth;
+            card.style.animationDelay = `${Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 70}ms`;
+            card.classList.add("card-in");
+          }
         }
       } else {
         card.style.display = "none";
@@ -747,7 +766,47 @@
   // End: filters
 
   // Section: backend sync
+  function projectsSignature(projects) {
+    if (!projects || !projects.length) return "";
+    return (
+      projects.length +
+      ":" +
+      projects.map((p) => p._id || p.title || "").join(",")
+    );
+  }
+
+  function idbProjects(mode, value) {
+    return new Promise((resolve) => {
+      try {
+        const openReq = indexedDB.open("tamal-portfolio", 1);
+        openReq.onupgradeneeded = function () {
+          openReq.result.createObjectStore("cache");
+        };
+        openReq.onerror = function () {
+          resolve(null);
+        };
+        openReq.onsuccess = function () {
+          const db = openReq.result;
+          const tx = db.transaction("cache", mode === "put" ? "readwrite" : "readonly");
+          const store = tx.objectStore("cache");
+          const req = mode === "put" ? store.put(value, "projects") : store.get("projects");
+          req.onsuccess = function () {
+            resolve(mode === "put" ? true : req.result || null);
+            db.close();
+          };
+          req.onerror = function () {
+            resolve(null);
+            db.close();
+          };
+        };
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
   async function syncPortfolioWithBackend() {
+    let renderedProjectsSig = "";
     let currentCategories = DEFAULT_PROFILE.projectCategories;
 
     try {
@@ -760,10 +819,24 @@
 
       const cachedProj = localStorage.getItem("portfolio_cached_projects");
       if (cachedProj) {
-        applyProjectsToDOM(JSON.parse(cachedProj), currentCategories);
+        const parsed = JSON.parse(cachedProj);
+        applyProjectsToDOM(parsed, currentCategories);
+        renderedProjectsSig = projectsSignature(parsed);
       }
     } catch (e) {
       applyProfileToDOM(DEFAULT_PROFILE);
+    }
+
+    if (!renderedProjectsSig) {
+      const idbCached = await idbProjects("get");
+      if (idbCached && idbCached.length) {
+        applyProjectsToDOM(idbCached, currentCategories);
+        renderedProjectsSig = projectsSignature(idbCached);
+      }
+    }
+    if (renderedProjectsSig) {
+      clearTimeout(fallbackTimer);
+      dismissPreloader();
     }
 
     try {
@@ -792,7 +865,10 @@
       if (projRes && projRes.ok) {
         const freshProjects = await projRes.json();
         if (freshProjects && freshProjects.length > 0) {
-          applyProjectsToDOM(freshProjects, currentCategories);
+          if (projectsSignature(freshProjects) !== renderedProjectsSig) {
+            applyProjectsToDOM(freshProjects, currentCategories);
+          }
+          idbProjects("put", freshProjects);
           try {
             localStorage.setItem(
               "portfolio_cached_projects",
@@ -1011,41 +1087,36 @@ if (canvas) {
 }
 // End: background sparkles
 
-// Section: AOS init
-document.addEventListener("DOMContentLoaded", function () {
-  if (typeof AOS !== "undefined") {
-    AOS.init({
-      duration: 600,
-      once: true,
-      mirror: false,
-      offset: 40,
-      easing: "ease-out-cubic",
-    });
-
-    setTimeout(function () {
-      AOS.refreshHard();
-      window.dispatchEvent(new Event("resize"));
-    }, 300);
-  }
-});
-
-// Section: smooth scroll (Lenis)
+// Section: GSAP motion + Lenis smooth scroll
 document.addEventListener("DOMContentLoaded", function () {
   const reduceMotion = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   ).matches;
-  if (reduceMotion || typeof Lenis === "undefined") return;
+  const hasGsap = typeof gsap !== "undefined";
+  const hasST = hasGsap && typeof ScrollTrigger !== "undefined";
+  if (hasST) gsap.registerPlugin(ScrollTrigger);
 
-  const lenis = new Lenis({
-    lerp: 0.1,
-    smoothWheel: true,
-  });
-
-  function raf(time) {
-    lenis.raf(time);
-    requestAnimationFrame(raf);
+  // Lenis smooth scroll, driven by GSAP ticker for one shared frame loop
+  let lenis = null;
+  if (!reduceMotion && typeof Lenis !== "undefined") {
+    lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
+    if (hasGsap) {
+      lenis.on("scroll", function () {
+        if (hasST) ScrollTrigger.update();
+      });
+      gsap.ticker.add(function (time) {
+        lenis.raf(time * 1000);
+      });
+      gsap.ticker.lagSmoothing(0);
+    } else {
+      function raf(time) {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+      }
+      requestAnimationFrame(raf);
+    }
+    window.__lenis = lenis;
   }
-  requestAnimationFrame(raf);
 
   document.querySelectorAll('a[href^="#"]').forEach(function (link) {
     link.addEventListener("click", function (e) {
@@ -1054,11 +1125,109 @@ document.addEventListener("DOMContentLoaded", function () {
       const target = document.querySelector(hash);
       if (!target) return;
       e.preventDefault();
-      lenis.scrollTo(target, { offset: -70, duration: 1.2 });
+      if (lenis) {
+        lenis.scrollTo(target, { offset: -70, duration: 1.25 });
+      } else {
+        target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+      }
     });
   });
 
-  window.__lenis = lenis;
+  if (!hasGsap || reduceMotion) return;
+
+  // Hero entrance: soft staggered rise
+  const heroParts = gsap.utils.toArray(
+    ".hero-badge, .hero-name, .hero-typing-box, .hero-bio, .hero-btn-group, .hero-social-wrapper",
+  );
+  if (heroParts.length) {
+    gsap.fromTo(
+      heroParts,
+      { y: 34, opacity: 0 },
+      {
+        y: 0,
+        opacity: 1,
+        duration: 1.05,
+        ease: "power3.out",
+        stagger: 0.11,
+        delay: 0.15,
+        clearProps: "transform",
+      },
+    );
+  }
+
+  // Section reveals (replaces AOS zoom-in with a softer rise)
+  if (hasST) {
+    const revealEls = gsap.utils.toArray("[data-aos]:not(.hero-content)");
+    revealEls.forEach(function (el) {
+      gsap.fromTo(
+        el,
+        { y: 42, opacity: 0, scale: 0.985 },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: 1.0,
+          ease: "power3.out",
+          clearProps: "transform",
+          scrollTrigger: { trigger: el, start: "top 88%", once: true },
+        },
+      );
+    });
+
+    // Skill bars fill softly when the section arrives
+    ScrollTrigger.create({
+      trigger: "#skills",
+      start: "top 78%",
+      once: true,
+      onEnter: function () {
+        document.querySelectorAll(".skill-progress-fill").forEach(function (bar, i) {
+          const pct = parseFloat(bar.getAttribute("data-percent") || "0");
+          gsap.fromTo(
+            bar,
+            { width: "0%" },
+            {
+              width: pct + "%",
+              duration: 1.5,
+              ease: "power3.out",
+              delay: i * 0.1,
+            },
+          );
+        });
+      },
+    });
+
+    // Funfact counters count up
+    ScrollTrigger.create({
+      trigger: "#funfact",
+      start: "top 85%",
+      once: true,
+      onEnter: function () {
+        document.querySelectorAll(".counter-num").forEach(function (el) {
+          const raw = (el.textContent || "").trim();
+          const match = raw.match(/^(\d+)(.*)$/);
+          if (!match || raw.includes("/")) return;
+          const end = parseInt(match[1], 10);
+          const suffix = match[2] || "";
+          const obj = { val: 0 };
+          gsap.to(obj, {
+            val: end,
+            duration: 1.6,
+            ease: "power2.out",
+            onUpdate: function () {
+              el.textContent = Math.round(obj.val) + suffix;
+            },
+          });
+        });
+      },
+    });
+
+    // Recalculate trigger positions once CMS content settles
+    setTimeout(function () {
+      ScrollTrigger.refresh();
+    }, 1200);
+    window.addEventListener("load", function () {
+      ScrollTrigger.refresh();
+    });
+  }
 });
-// End: smooth scroll
-// End: AOS init
+// End: GSAP motion + Lenis smooth scroll
