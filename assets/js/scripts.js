@@ -122,7 +122,9 @@
 
   // Section: typewriter
   let typewriterTimeout = null;
+  let typewriterToken = 0;
   function runTypewriter(titles) {
+    const myToken = ++typewriterToken;
     let wrap = document.querySelector("#typewriteHeading .wrap");
     if (!wrap) {
       const heading = document.getElementById("typewriteHeading");
@@ -134,11 +136,13 @@
     if (!wrap || !titles || titles.length === 0) return;
 
     if (typewriterTimeout) clearTimeout(typewriterTimeout);
+    wrap.innerHTML = "";
     let loopNum = 0;
     let isDeleting = false;
     let txt = "";
 
     function tick() {
+      if (myToken !== typewriterToken) return;
       let i = loopNum % titles.length;
       let fullTxt = titles[i];
 
@@ -873,7 +877,7 @@ const canvas = document.getElementById("bgCanvas");
 if (canvas) {
   const ctx = canvas.getContext("2d");
   let stars = [];
-  const starCount = window.innerWidth < 768 ? 40 : 80;
+  const starCount = window.innerWidth < 768 ? 30 : 45;
 
   function resizeCanvas() {
     canvas.width = window.innerWidth;
@@ -944,14 +948,17 @@ if (canvas) {
   for (let i = 0; i < starCount; i++) stars.push(new SparklingStar());
 
   let sparklesRunning = false;
-  function animateSparkles() {
+  let lastSparkleFrame = 0;
+  function animateSparkles(now) {
     if (document.hidden) {
       sparklesRunning = false;
       return;
     }
+    requestAnimationFrame(animateSparkles);
+    if (now - lastSparkleFrame < 33) return;
+    lastSparkleFrame = now;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     stars.forEach((star) => star.update());
-    requestAnimationFrame(animateSparkles);
   }
   function startSparkles() {
     if (sparklesRunning) return;
@@ -969,7 +976,7 @@ if (canvas) {
 document.addEventListener("DOMContentLoaded", function () {
   if (typeof AOS !== "undefined") {
     AOS.init({
-      duration: 700,
+      duration: 600,
       once: true,
       mirror: false,
       offset: 40,
@@ -991,10 +998,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (reduceMotion || typeof Lenis === "undefined") return;
 
   const lenis = new Lenis({
-    duration: 1.15,
-    easing: function (t) {
-      return Math.min(1, 1.001 - Math.pow(2, -10 * t));
-    },
+    lerp: 0.1,
     smoothWheel: true,
   });
 
