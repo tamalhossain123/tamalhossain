@@ -517,7 +517,7 @@
         if (wasHidden) {
           card.classList.remove("card-in");
           void card.offsetWidth;
-          card.style.animationDelay = `${Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 45}ms`;
+          card.style.animationDelay = `${Math.min(index % PORTFOLIO_BATCH_STEP, 8) * 70}ms`;
           card.classList.add("card-in");
         }
       } else {
@@ -548,7 +548,7 @@
           } else {
             portfolioVisibleCount += PORTFOLIO_BATCH_STEP;
           }
-          syncPortfolioGridVisibility();
+          animateGridChange(syncPortfolioGridVisibility, false);
         };
       }
     }
@@ -591,15 +591,54 @@
       finalCategories = [...new Set(projects.map((p) => p.category).filter(Boolean))];
     }
 
-    let filterHTML = `<li class="filter active" data-filter="all">All Projects</li>`;
+    const totalCount = projects ? projects.length : 0;
+    let filterHTML = `<li class="filter active" data-filter="all">All Work<sup class="filter-count">${totalCount}</sup></li>`;
 
     finalCategories.forEach((cat) => {
       const slug = createCategorySlug(cat);
-      filterHTML += `<li class="filter" data-filter=".${slug}">${cat}</li>`;
+      const count = projects
+        ? projects.filter((p) => createCategorySlug(p.category) === slug).length
+        : 0;
+      filterHTML += `<li class="filter" data-filter=".${slug}">${cat}<sup class="filter-count">${count}</sup></li>`;
     });
 
     filterList.innerHTML = filterHTML;
     setupPortfolioFilterActions();
+  }
+
+  let gridAnimTimer = null;
+  function animateGridChange(changeFn, fadeOut) {
+    const grid = document.getElementById("dynPortfolioGrid");
+    if (!grid) {
+      changeFn();
+      return;
+    }
+    const startHeight = grid.offsetHeight;
+    const applyChange = () => {
+      grid.style.height = `${startHeight}px`;
+      grid.style.overflow = "hidden";
+      changeFn();
+      const endHeight = grid.scrollHeight;
+      requestAnimationFrame(() => {
+        grid.style.transition = "height 0.65s cubic-bezier(0.22, 1, 0.36, 1)";
+        grid.style.height = `${endHeight}px`;
+        clearTimeout(gridAnimTimer);
+        gridAnimTimer = setTimeout(() => {
+          grid.style.height = "";
+          grid.style.overflow = "";
+          grid.style.transition = "";
+        }, 680);
+      });
+    };
+    if (fadeOut) {
+      grid.classList.add("grid-fading");
+      setTimeout(() => {
+        applyChange();
+        requestAnimationFrame(() => grid.classList.remove("grid-fading"));
+      }, 260);
+    } else {
+      applyChange();
+    }
   }
 
   function setupPortfolioFilterActions() {
@@ -612,7 +651,7 @@
 
         portfolioCurrentFilter = this.getAttribute("data-filter") || "all";
         portfolioVisibleCount = PORTFOLIO_FIRST_BATCH;
-        syncPortfolioGridVisibility();
+        animateGridChange(syncPortfolioGridVisibility, true);
       };
     });
   }
@@ -632,7 +671,7 @@
         } else {
           portfolioVisibleCount += PORTFOLIO_BATCH_STEP;
         }
-        syncPortfolioGridVisibility();
+        animateGridChange(syncPortfolioGridVisibility, false);
       };
     }
   }

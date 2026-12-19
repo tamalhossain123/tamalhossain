@@ -1926,3 +1926,95 @@ body::before {
         animation: none;
     }
 }
+
+/* Project filter tabs with counts (reference style) + softer project section */
+.portfolio_filter ul {
+    gap: 38px;
+    margin-bottom: 46px;
+}
+.portfolio_filter ul li {
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    padding: 8px 2px 10px;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    position: relative;
+    transition: color 0.4s ease;
+}
+.portfolio_filter ul li::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.portfolio_filter ul li:hover {
+    background: transparent;
+    color: #fff;
+    border-color: transparent;
+}
+.portfolio_filter ul li.active {
+    background: transparent;
+    color: #fff;
+    border-color: transparent;
+}
+.portfolio_filter ul li.active::after {
+    transform: scaleX(1);
+}
+.portfolio_filter .filter-count {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--primary);
+    margin-left: 4px;
+    vertical-align: super;
+}
+
+/* Softer card entrance and grid switching */
+@keyframes cardInSoft {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+#dynPortfolioGrid .mix.card-in {
+    animation: cardInSoft 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+#dynPortfolioGrid {
+    transition: opacity 0.28s ease, transform 0.28s ease;
+}
+#dynPortfolioGrid.grid-fading {
+    opacity: 0;
+    transform: translateY(10px);
+}
+.portfolio-card {
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.55s ease, box-shadow 0.55s ease;
+}
+.portfolio-card:hover {
+    transform: translateY(-5px);
+}
+
+@media (max-width: 767px) {
+    .portfolio_filter ul {
+        gap: 20px;
+    }
+    .portfolio_filter ul li {
+        font-size: 13px;
+        letter-spacing: 1.1px;
+    }
+}
